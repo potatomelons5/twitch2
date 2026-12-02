@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twitch Lite — Custom Web Client</title>
+  <style>
+    :root {
+      --bg-base: #0e0e10;
+      --bg-surface: #18181b;
+      --bg-elevated: #1f1f23;
+      --bg-hover: #26262c;
+      --border: #2f2f35;
+      --text-primary: #efeff1;
+      --text-secondary: #adadb8;
+      --twitch-purple: #9147ff;
+      --twitch-purple-hover: #772ce8;
+      --danger: #eb0400;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Navbar */
+    header {
+      height: 52px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: -0.3px;
+      color: var(--text-primary);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .brand svg {
+      fill: var(--twitch-purple);
+      width: 26px;
+      height: 26px;
+    }
+
+    .search-bar {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      max-width: 440px;
+    }
+
+    .search-bar input {
+      width: 100%;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-right: none;
+      color: var(--text-primary);
+      padding: 7px 12px;
+      border-radius: 6px 0 0 6px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-bar input:focus {
+      border-color: var(--twitch-purple);
+    }
+
+    .search-bar button {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 7px 14px;
+      border-radius: 0 6px 6px 0;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: background 0.15s;
+    }
+
+    .search-bar button:hover {
+      background: var(--bg-hover);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .btn-primary {
+      background: var(--twitch-purple);
+      border-color: var(--twitch-purple);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--twitch-purple-hover);
+    }
+
+    .btn.active {
+      border-color: var(--twitch-purple);
+      color: #bf94ff;
+    }
+
+    /* Warning Banner for file:// protocol */
+    #protocol-warning {
+      display: none;
+      background: #3b1d1d;
+      border-bottom: 1px solid #7f1d1d;
+      color: #fca5a5;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    #protocol-warning code {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #fff;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Left Sidebar */
+    aside.sidebar {
+      width: 230px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      transition: width 0.2s;
+    }
+
+    .sidebar.collapsed {
+      width: 0;
+      border-right: none;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 12px 14px 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .channel-list {
+      list-style: none;
+      padding: 4px 6px;
+    }
+
+    .channel-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.12s;
+      font-size: 0.9rem;
+    }
+
+    .channel-item:hover {
+      background: var(--bg-hover);
+    }
+
+    .channel-item.active {
+      background: rgba(145, 71, 255, 0.18);
+      color: #bf94ff;
+      font-weight: 600;
+    }
+
+    .channel-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--twitch-purple);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.75rem;
+      color: #fff;
+      flex-shrink: 0;
+      text-transform: uppercase;
+    }
+
+    .channel-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .channel-actions {
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .channel-item:hover .channel-actions {
+      opacity: 1;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    /* Stream Area */
+    main.stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      overflow: hidden;
+    }
+
+    .video-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+      gap: 2px;
+      background: var(--border);
+      overflow: hidden;
+    }
+
+    .video-grid.multi-2 {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .video-grid.multi-3,
+    .video-grid.multi-4 {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+    }
+
+    .player-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000;
+    }
+
+    .player-wrapper iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .player-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(14, 14, 16, 0.85);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transition: opacity 0.2s;
+      z-index: 5;
+    }
+
+    .player-wrapper:hover .player-badge {
+      opacity: 1;
+    }
+
+    .remove-stream {
+      color: #f87171;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    /* Stream Footer Info Bar */
+    .stream-bar {
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .stream-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .live-pill {
+      background: var(--danger);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+    }
+
+    /* Right Chat Sidebar */
+    aside.chat-panel {
+      width: 340px;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.2s;
+    }
+
+    .chat-panel.collapsed {
+      width: 0;
+      border-left: none;
+      overflow: hidden;
+    }
+
+    .chat-header {
+      height: 40px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .chat-panel iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 900px) {
+      aside.sidebar {
+        display: none;
+      }
+      aside.chat-panel {
+        width: 280px;
+      }
+    }
+
+    @media (max-width: 650px) {
+      .workspace {
+        flex-direction: column;
+      }
+      aside.chat-panel {
+        width: 100%;
+        height: 45%;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Warning if opened via file:// -->
+  <div id="protocol-warning">
+    <span>
+      <strong>Heads up:</strong> Twitch blocks video embeds when opened directly as a local <code>file://</code>. 
+      Run a quick local server (e.g., <code>npx serve</code> or <code>python -m http.server 8000</code>) and open <code>http://localhost:8000</code>.
+    </span>
+    <button class="btn" onclick="this.parentElement.style.display='none'">Dismiss</button>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="brand" onclick="loadSingleChannel('shroud')">
+      <svg viewBox="0 0 24 24">
+        <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z"/>
+      </svg>
+      <span>TwitchLite</span>
+    </div>
+
+    <form class="search-bar" onsubmit="handleSearch(event)">
+      <input 
+        type="text" 
+        id="channel-input" 
+        placeholder="Enter channel name (e.g. pokimane, lirik, nasa)..." 
+        autocomplete="off"
+      />
+      <button type="submit">Watch</button>
+    </form>
+
+    <div class="nav-actions">
+      <button class="btn" id="add-multi-btn" onclick="addInputToMulti()" title="Add channel to multi-stream grid">
+        + Multi-Stream
+      </button>
+      <button class="btn" id="theater-btn" onclick="toggleTheaterMode()">
+        Theater
+      </button>
+      <button class="btn active" id="chat-btn" onclick="toggleChat()">
+        Chat
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <div class="workspace">
+    <!-- Left Sidebar: Saved / Quick Channels -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <span>Quick Channels</span>
+        <button class="icon-btn" onclick="resetChannels()" title="Reset default channels">↺</button>
+      </div>
+      <ul class="channel-list" id="channel-list"></ul>
+    </aside>
+
+    <!-- Center Stage -->
+    <main class="stage">
+      <div class="video-grid" id="video-grid"></div>
+
+      <div class="stream-bar">
+        <div class="stream-meta">
+          <span class="live-pill">EMBED</span>
+          <strong id="active-title">shroud</strong>
+        </div>
+        <div class="nav-actions">
+          <button class="btn btn-primary" id="fav-btn" onclick="toggleFavoriteCurrent()">
+            ★ Save Channel
+          </button>
+          <a class="btn" id="open-twitch-link" href="https://www.twitch.tv/PointCrow" target="_blank" rel="noopener">
+            Open on Twitch ↗
+          </a>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Sidebar: Live Chat -->
+    <aside class="chat-panel" id="chat-panel">
+      <div class="chat-header">
+        <span id="chat-header-title">Stream Chat</span>
+        <select id="chat-channel-select" onchange="switchChatChannel(this.value)" style="background: var(--bg-base); color: var(--text-primary); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-size: 0.75rem;"></select>
+      </div>
+      <iframe id="chat-frame" src=""></iframe>
+    </aside>
+  </div>
+
+  <script>
+    // Detect valid parent hostname for Twitch Embed security requirements
+    const PARENT_DOMAIN = window.location.hostname || 'localhost';
+
+    // Show helpful notice if opened directly via file://
+    if (window.location.protocol === 'file:') {
+      document.getElementById('protocol-warning').style.display = 'flex';
+    }
+
+    const DEFAULT_CHANNELS = [
+      'shroud',
+      'lirik',
+      'pokimane',
+      'summit1g',
+      'gamesdonequick',
+      'esl_csgo',
+      'nasa'
+    ];
+
+    let savedChannels = JSON.parse(localStorage.getItem('twitchlite_channels')) || [...DEFAULT_CHANNELS];
+    let activeStreams = ['shroud'];
+    let activeChatChannel = 'shroud';
+
+    function saveChannelsToStorage() {
+      localStorage.setItem('twitchlite_channels', JSON.stringify(savedChannels));
+    }
+
+    function renderSidebar() {
+      const list = document.getElementById('channel-list');
+      list.innerHTML = '';
+
+      savedChannels.forEach(channel => {
+        const li = document.createElement('li');
+        const isCurrent = activeStreams.includes(channel);
+        li.className = `channel-item ${isCurrent ? 'active' : ''}`;
+
+        li.innerHTML = `
+          <div class="channel-info" onclick="loadSingleChannel('${channel}')">
+            <div class="avatar">${channel.slice(0, 2)}</div>
+            <span class="channel-name">${channel}</span>
+          </div>
+          <div class="channel-actions">
+            <button class="icon-btn" title="Add to Multi-Stream" onclick="addStream('${channel}')">+</button>
+            <button class="icon-btn" title="Remove from list" onclick="removeSavedChannel('${channel}')">×</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    function renderPlayers() {
+      const grid = document.getElementById('video-grid');
+      grid.className = 'video-grid';
+      if (activeStreams.length === 2) grid.classList.add('multi-2');
+      if (activeStreams.length === 3) grid.classList.add('multi-3');
+      if (activeStreams.length >= 4) grid.classList.add('multi-4');
+
+      grid.innerHTML = '';
+
+      activeStreams.forEach((channel, idx) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'player-wrapper';
+
+        // Mute secondary streams by default in multi-view
+        const muted = idx > 0 ? 'true' : 'false';
+        const src = `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodeURIComponent(PARENT_DOMAIN)}&muted=${muted}`;
+
+        wrapper.innerHTML = `
+          <div class="player-badge">
+            <span>${channel}</span>${activeStreams.length > 1 ? `<span class="remove-stream" onclick="removeActiveStream('${channel}')" title="Close stream">✕</span>` : ''}
+          </div>
+          <iframe 
+            src="${src}" 
+            allowfullscreen="true" 
+            scrolling="no">
+          </iframe>
+        `;
+        grid.appendChild(wrapper);
+      });
+
+      updateMetaBar();
+      updateChatSelector();
+      renderSidebar();
+    }
+
+    function updateMetaBar() {
+      const primary = activeStreams[0];
+      document.getElementById('active-title').textContent = 
+        activeStreams.length > 1 ? activeStreams.join(' + ') : primary;
+
+      document.getElementById('open-twitch-link').href = `https://www.twitch.tv/${primary}`;
+
+      const favBtn = document.getElementById('fav-btn');
+      if (savedChannels.includes(primary)) {
+        favBtn.textContent = '★ Saved';
+        favBtn.classList.remove('btn-primary');
+      } else {
+        favBtn.textContent = '☆ Save Channel';
+        favBtn.classList.add('btn-primary');
+      }
+    }
+
+    function updateChatSelector() {
+      const select = document.getElementById('chat-channel-select');
+      select.innerHTML = '';
+
+      activeStreams.forEach(ch => {
+        const opt = document.createElement('option');
+        opt.value = ch;
+        opt.textContent = ch;
+        if (ch === activeChatChannel) opt.selected = true;
+        select.appendChild(opt);
+      });
+
+      if (!activeStreams.includes(activeChatChannel)) {
+        activeChatChannel = activeStreams[0];
+      }
+
+      loadChat(activeChatChannel);
+    }
+
+    function loadChat(channel) {
+      activeChatChannel = channel;
+      const chatFrame = document.getElementById('chat-frame');
+      chatFrame.src = `https://www.twitch.tv/embed/${encodeURIComponent(channel)}/chat?darkpopout&parent=${encodeURIComponent(PARENT_DOMAIN)}`;
+    }
+
+    function switchChatChannel(channel) {
+      loadChat(channel);
+    }
+
+    function loadSingleChannel(channel) {
+      const clean = channel.trim().toLowerCase();
+      if (!clean) return;
+      activeStreams = [clean];
+      activeChatChannel = clean;
+      renderPlayers();
+    }
+
+    function addStream(channel) {
+      const clean = channel.trim().toLowerCase();
+      if (!clean) return;
+      if (activeStreams.includes(clean)) return;
+      if (activeStreams.length >= 4) {
+        activeStreams.shift(); // Keep max 4 streams
+      }
+      activeStreams.push(clean);
+      renderPlayers();
+    }
+
+    function removeActiveStream(channel) {
+      activeStreams = activeStreams.filter(c => c !== channel);
+      if (activeStreams.length === 0) activeStreams = ['shroud'];
+      renderPlayers();
+    }
+
+    function handleSearch(e) {
+      e.preventDefault();
+      const input = document.getElementById('channel-input');
+      const val = input.value.trim().toLowerCase();
+      if (val) {
+        loadSingleChannel(val);
+        input.value = '';
+      }
+    }
+
+    function addInputToMulti() {
+      const input = document.getElementById('channel-input');
+      const val = input.value.trim().toLowerCase();
+      if (val) {
+        addStream(val);
+        input.value = '';
+      } else {
+        input.focus();
+      }
+    }
+
+    function toggleFavoriteCurrent() {
+      const current = activeStreams[0];
+      if (savedChannels.includes(current)) {
+        savedChannels = savedChannels.filter(c => c !== current);
+      } else {
+        savedChannels.unshift(current);
+      }
+      saveChannelsToStorage();
+      updateMetaBar();
+      renderSidebar();
+    }
+
+    function removeSavedChannel(channel) {
+      savedChannels = savedChannels.filter(c => c !== channel);
+      saveChannelsToStorage();
+      renderSidebar();
+      updateMetaBar();
+    }
+
+    function resetChannels() {
+      savedChannels = [...DEFAULT_CHANNELS];
+      saveChannelsToStorage();
+      renderSidebar();
+    }
+
+    function toggleTheaterMode() {
+      const sidebar = document.getElementById('sidebar');
+      const btn = document.getElementById('theater-btn');
+      sidebar.classList.toggle('collapsed');
+      btn.classList.toggle('active');
+    }
+
+    function toggleChat() {
+      const chat = document.getElementById('chat-panel');
+      const btn = document.getElementById('chat-btn');
+      chat.classList.toggle('collapsed');
+      btn.classList.toggle('active');
+    }
+
+    // Initialize App
+    renderPlayers();
+  </script>
+</body>
+</html>
